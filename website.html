@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>カフェHikari 売上データ分析ダッシュボード</title>
+    <style>
+        /* ===== 変数定義（配色ルール） ===== */
+        :root {
+            --bg-base: #111827;      /* ベース背景（ダークネイビー） */
+            --bg-card: #1f2937;      /* カード背景（一段明るいダークグレー） */
+            --text-main: #ffffff;    /* メインテキスト（白） */
+            --text-sub: #f3f4f6;     /* サブテキスト（薄いグレー） */
+            --text-muted: #9ca3af;   /* 補足テキスト */
+            --accent-blue: #3b82f6;  /* アクセント（鮮やかなブルー） */
+            --accent-cyan: #00d2ff;  /* アクセント（透明感のあるシアン） */
+            --border-color: rgba(255, 255, 255, 0.08); /* うっすらとしたボーダー */
+        }
+
+        /* ===== 全体リセットと基本設定 ===== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-sub);
+            font-family: 'Inter', 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', '游ゴシック', sans-serif;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ===== ヘッダー ===== */
+        .header {
+            text-align: center;
+            padding: 3rem 1rem 2rem;
+            border-bottom: 1px solid var(--border-color);
+            background: linear-gradient(to bottom, rgba(31, 41, 55, 0.5), transparent);
+        }
+
+        .header h1 {
+            color: var(--text-main);
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 1rem;
+        }
+
+        /* ===== メインレイアウト（グリッド） ===== */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.5rem;
+        }
+
+        /* ===== カード（セクション） ===== */
+        .card {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            padding: 1.75rem;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+            border-color: rgba(59, 130, 246, 0.3);
+        }
+
+        /* Q8など強調したいカードを全幅にするクラス */
+        .card.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+        }
+
+        .card-title {
+            color: var(--text-main);
+            font-size: 1.15rem;
+            font-weight: 600;
+        }
+
+        /* タイトル横のアクセントバー */
+        .accent-bar {
+            width: 4px;
+            height: 1.25rem;
+            background: linear-gradient(to bottom, var(--accent-cyan), var(--accent-blue));
+            border-radius: 4px;
+        }
+
+        /* 強調テキスト */
+        .highlight {
+            color: var(--accent-cyan);
+            font-weight: 600;
+        }
+
+        .result-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin: 0.25rem 0;
+            display: block;
+        }
+
+        /* ===== テーブル（Q2用） ===== */
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            margin-top: 0.5rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: right;
+            font-size: 0.95rem;
+        }
+
+        th, td {
+            padding: 0.75rem 1rem;
+            white-space: nowrap;
+        }
+
+        th {
+            background-color: rgba(59, 130, 246, 0.15); /* ダークブルーのヘッダー */
+            color: var(--accent-cyan);
+            font-weight: 600;
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        td {
+            color: var(--text-sub);
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        td:first-child {
+            text-align: center;
+            font-weight: 600;
+        }
+
+        /* 縞模様（交互の背景色） */
+        tr:nth-child(even) {
+            background-color: rgba(255, 255, 255, 0.02);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* ハイライト行（くもり） */
+        tr.highlight-row {
+            background-color: rgba(0, 210, 255, 0.08);
+        }
+
+        /* ===== リスト（Q8用） ===== */
+        .action-list {
+            list-style: none;
+            margin-top: 0.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .action-list li {
+            position: relative;
+            padding-left: 2rem;
+            color: var(--text-sub);
+            background: rgba(0, 0, 0, 0.2);
+            padding: 1rem 1rem 1rem 2.5rem;
+            border-radius: 8px;
+            border-left: 3px solid var(--accent-blue);
+        }
+
+        /* カスタムアイコン（チェックマーク風のアクセント） */
+        .action-list li::before {
+            content: "✦";
+            position: absolute;
+            left: 0.8rem;
+            top: 1rem;
+            color: var(--accent-cyan);
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <h1>カフェHikari 売上データ分析 報告書</h1>
+        <p>売上推移・要因分析と今後のアクションプランに関するダッシュボード</p>
+    </header>
+
+    <main class="container">
+
+        <section class="card">
+            <div class="card-header">
+                <div class="accent-bar"></div>
+                <h2 class="card-title">Q1. 1日あたりの平均売上</h2>
+            </div>
+            <div>
+                <p>・算出結果:</p>
+                <span class="result-value">55,645<span style="font-size: 1rem; font-weight: normal; margin-left: 4px;">円</span></span>
+            </div>
+            <div>
+                <p>・プロセス:<br>
+                <span style="color: var(--text-muted); font-size: 0.9rem;">欠損値（2/14, 3/3, 5/19）を曜日別の平均客単価で補正した上で、176日間の総売上から正確に算出。</span></p>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <div class="accent-bar"></div>
+                <h2 class="card-title">Q3. 曜日別分析とシフト提案</h2>
+            </div>
+            <div>
+                <p>・結果:<br>最高は<span class="highlight">土曜日（平均69,608円）</span>、最低は木曜日（46,179円）。週末は平日の約1.35倍。平日の特異日として「水曜日（63,112円）」が週末並みに高い。</p>
+            </div>
+            <div style="margin-top: auto;">
+                <p>・提案:<br><span class="highlight">土日および水曜日のシフトを厚く配置。</span></p>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <div class="accent-bar"></div>
+                <h2 class="card-title">Q4. 客単価の推移と変化要因</h2>
+            </div>
+            <div>
+                <p>・結果:<br>全期間平均<span class="highlight">586円</span>。<br>4月19日以前（前半）は595円、4月20日以降（後半）は571円と、後半に24円低下。</p>
+            </div>
+            <div>
+                <p>・要因:<br><span style="color: var(--text-muted); font-size: 0.9rem;">気温上昇による冷たい単品ドリンク需要増、およびSNSキャンペーンによるライト層の流入。</span></p>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <div class="accent-bar"></div>
+                <h2 class="card-title">Q5. 店長の「気温と売上」の仮説検証</h2>
+            </div>
+            <div>
+                <p>・結果:<br>仮説は<span class="highlight" style="color: #ef4444;">誤り</span>（相関係数0.329：弱い正の相関）。</p>
+            </div>
+            <div>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">客数は増えるが客単価が下がるため、売上は大きく伸びない結果となった。</p>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <div class="accent-bar"></div>
+                <h2 class="card-title">Q6. SNSキャンペーンの効果検証</h2>
+            </div>
+            <div>
+                <p>・結果:<br><span class="highlight">確実な効果あり。</span></p>
+            </div>
+            <div>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">単純比較では1.54倍だが、曜日や時期の偏りを除いた「公平な比較（4/20以降の金土日限定）」でも、<strong>売上を約31%、客数を約32%引き上げる</strong>効果を実証。</p>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <div class="accent-bar"></div>
+                <h2 class="card-title">Q7. GWの影響分析</h2>
+            </div>
+            <div>
+                <p>・結果:<br>GW期間の平均売上は<span class="highlight">93,662円</span>。</p>
+            </div>
+            <div>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">5月の通常期（63,808円）の<strong>約1.47倍の特需</strong>。夏休み（8月のお盆）も同様の特需が発生する仮説が立つ。</p>
+            </div>
+        </section>
+
+        <section class="card full-width">
+            <div class="card-header">
+                <div class="accent-bar"></div>
+                <h2 class="card-title">Q2. 天気別の傾向分析</h2>
+            </div>
+            <div>
+                <p>・結論:<br>「晴れの日は雨の日より売れる」は本当（雨の日は客数が約23%減少）。ただし、最も売上が高いのは客単価が突出して高い<span class="highlight">「くもり」</span>の日。</p>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>天気</th>
+                            <th>平均売上</th>
+                            <th>平均客単価</th>
+                            <th>客数推移傾向</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="highlight-row">
+                            <td>☁️ くもり</td>
+                            <td style="color: var(--accent-cyan); font-weight: bold;">61,972円</td>
+                            <td style="color: var(--accent-cyan); font-weight: bold;">662円</td>
+                            <td>通常・滞在時間長</td>
+                        </tr>
+                        <tr>
+                            <td>☀️ 晴れ</td>
+                            <td>約58,000円</td>
+                            <td>約590円</td>
+                            <td>増加</td>
+                        </tr>
+                        <tr>
+                            <td>☔️ 雨</td>
+                            <td>約44,000円</td>
+                            <td>約600円</td>
+                            <td>晴れ比 約23%減少</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="card full-width">
+            <div class="card-header">
+                <div class="accent-bar"></div>
+                <h2 class="card-title">Q8. 総合提案（6月の振り返りと7・8月の方針）</h2>
+            </div>
+            <div>
+                <p>・6月実績:<br>28日中18日間（約64%）が雨という厳しい梅雨ベース。</p>
+            </div>
+            <div>
+                <p style="margin-bottom: 0.5rem; font-weight: 600;">・7・8月のアクションプラン:</p>
+                <ul class="action-list">
+                    <li>
+                        <strong>夏休み・お盆連休に向けた「増員・仕入れ・SNSキャンペーン」の同時展開</strong><br>
+                        <span style="color: var(--text-muted); font-size: 0.9rem;">（GW実績に基づく 1.47倍の特需 を確実に捉えるため）</span>
+                    </li>
+                    <li>
+                        <strong>猛暑による客単価低下を打破する「高単価夏限定メニュー」の導入</strong><br>
+                        <span style="color: var(--text-muted); font-size: 0.9rem;">（セットメニューやかき氷など、冷たくて単価の高い商品の訴求）</span>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+    </main>
+
+</body>
+</html>
